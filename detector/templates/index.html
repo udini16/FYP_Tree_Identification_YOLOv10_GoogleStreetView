@@ -5,22 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>🌳 Tree Data Collector</title>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Montserrat:wght@500;700&display=swap" rel="stylesheet">
     
     <style>
         body {
-            font-family: 'Inter', "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Inter', sans-serif;
             background-color: #f8f9fa;
-            
         }
-
-        /* --- NEW NAVBAR STYLE FOR INTERNAL PAGES --- */
         .navbar-internal {
-            background-color: #ffffff; /* White background */
+            background-color: #ffffff;
             padding: 0.75rem 0;
             border-bottom: 1px solid #e0e0e0;
         }
@@ -28,27 +22,35 @@
             font-family: 'Montserrat', sans-serif;
             font-weight: 700;
             font-size: 1.5rem;
-            color: #212529 !important; /* Dark text */
+            color: #212529 !important;
         }
-        .navbar-internal .navbar-nav .nav-link {
+        .navbar-internal .nav-link {
             font-family: 'Montserrat', sans-serif;
-            color: #495057 !important; /* Grey text */
+            color: #495057 !important;
             font-weight: 500;
             padding: 0.5rem 1rem;
         }
-        .navbar-internal .navbar-nav .nav-link:hover {
-            color: #000000 !important; /* Darker on hover */
-        }
-        .navbar-internal .navbar-nav .nav-link.active {
-            color: #0d6efd !important; /* Bootstrap blue for active */
-            font-weight: 700;
-        }
-        /* --- END OF NEW NAVBAR STYLE --- */
+        .navbar-internal .nav-link:hover { color: #000000 !important; }
+        .navbar-internal .nav-link.active { color: #0d6efd !important; font-weight: 700; }
 
         #street-view {
             width: 100%;
-            height: 70vh; /* Slightly reduced height */
-            border-radius: 0.5rem; /* Bootstrap's rounded corners */
+            height: 75vh; /* Taller for better immersion */
+            border-radius: 0.5rem;
+            position: relative; /* Needed for controls */
+        }
+
+        /* --- CUSTOM FLOATING SEARCH BAR STYLE --- */
+        #floating-panel {
+            background-color: #fff;
+            padding: 10px;
+            margin: 10px;
+            border-radius: 4px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            display: none; /* Hidden until map loads */
+            width: 350px;
+            max-width: 90vw;
+            z-index: 5;
         }
     </style>
 </head>
@@ -56,38 +58,38 @@
     
     <nav class="navbar navbar-expand-lg navbar-internal shadow-sm">
         <div class="container-fluid">
-            <a class="navbar-brand" href="{% url 'homepage' %}">
-                🌍 Tree Scanner
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <a class="navbar-brand" href="{% url 'homepage' %}">🌍 Tree Scanner</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'homepage' %}">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'scanner' %}">Scanner</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link active" aria-current="page" href="{% url 'data_collection' %}">Data Collection</a>
-                    </li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'homepage' %}">Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'scanner' %}">Scanner</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="{% url 'data_collection' %}">Data Collection</a></li>
                 </ul>
             </div>
         </div>
     </nav>
 
-    <div class="container my-5">
-        <div class="text-center mb-4">
-            <h1 class="display-5 fw-bold">Street View Dataset Collector</h1>
-            <p class="lead text-muted">Navigate the map and click "Save" to capture an image for the selected class.</p>
+    <div class="container my-4">
+        
+        <div class="text-center mb-3">
+            <h2 class="fw-bold">Street View Dataset Collector</h2>
+            <p class="text-muted small">Search a location inside the map, look around, and save images.</p>
+        </div>
+
+        <div id="floating-panel">
+            <div class="input-group input-group-sm">
+                <input type="text" id="location-input" class="form-control" placeholder="Search location (e.g. 'Subang Jaya')...">
+                <button class="btn btn-primary" type="button" id="search-btn">Go</button>
+            </div>
         </div>
 
         <div id="street-view" class="shadow-lg"></div>
 
         <div class="input-group input-group-lg my-4 shadow-sm">
-            <select class="form-select" id="class-select" aria-label="Select tree type">
+            <select class="form-select" id="class-select">
                 <option selected disabled>-- Select a Tree Label --</option>
                 <option value="Angsana">Angsana</option>
                 <option value="CoconutPalm">Coconut Palm</option>
@@ -99,53 +101,74 @@
             </button>
         </div>
         
-        <div id="result-alert" class="alert mt-3" role="alert" style="display: none;">
-            </div>
+        <div id="result-alert" class="alert mt-3" role="alert" style="display: none;"></div>
     </div>
 
-    <footer class="text-center py-4 bg-white border-top">
-        <p class="mb-0 text-muted">&copy; 2025 Tree Scanner Project</p>
-    </footer>
-
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
         let panorama;
+        let geocoder;
         const saveButton = document.getElementById("save-button");
         const classSelect = document.getElementById("class-select");
         const resultAlert = document.getElementById("result-alert");
+        const searchButton = document.getElementById("search-btn");
+        const locationInput = document.getElementById("location-input");
+        const floatingPanel = document.getElementById("floating-panel"); // The custom panel
 
         function initStreetView() {
-            // Updated location to Penang
-            const penangLocation = { lat: 5.45043, lng: 100.305456}; 
+            geocoder = new google.maps.Geocoder();
+            const defaultLocation = { lat: 5.45043, lng: 100.305456}; 
+            
             panorama = new google.maps.StreetViewPanorama(
                 document.getElementById("street-view"), {
-                    position: penangLocation,
+                    position: defaultLocation,
                     pov: { heading: 165, pitch: 0 },
-                    zoom: 1
+                    zoom: 1,
+                    addressControl: true, // Shows the address overlay
+                    fullscreenControl: true
                 }
             );
+
+            // --- CRITICAL STEP: Push the custom search bar INTO the map controls ---
+            panorama.controls[google.maps.ControlPosition.TOP_LEFT].push(floatingPanel);
+            floatingPanel.style.display = "block"; // Make it visible now that it's inside
         }
 
-        // Updated function to work with the button and dropdown
+        function searchLocation() {
+            const address = locationInput.value;
+            if (!address) {
+                showAlert("Please enter a location name.", "warning");
+                return;
+            }
+
+            geocoder.geocode({ 'address': address }, function(results, status) {
+                if (status === 'OK') {
+                    // Move the panorama to the found location
+                    panorama.setPosition(results[0].geometry.location);
+                    
+                    // Optional: Update POV to look at the road? 
+                    // Usually not needed as Google defaults to the road direction.
+                } else {
+                    showAlert('Location not found or no Street View: ' + status, 'danger');
+                }
+            });
+        }
+
         async function scanAndSave() {
             const className = classSelect.value;
-            
-            // Validate selection
             if (className.startsWith("--")) {
-                showAlert("Please select a tree label from the dropdown first.", "danger");
+                showAlert("Please select a tree label first.", "danger");
                 return;
             }
 
             const location = panorama.getPosition();
             const pov = panorama.getPov();
 
-            // Show loading message
-            showAlert("Saving, please wait...", "primary");
+            showAlert("Saving...", "primary");
             saveButton.disabled = true;
 
-            fetch("{% url 'streetview_save' %}", { // <-- Make sure this URL is correct in urls.py
+            fetch("{% url 'streetview_save' %}", { 
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -154,7 +177,7 @@
                     heading: pov.heading,
                     pitch: pov.pitch,
                     fov: 90,
-                    label: className  // <-- send the selected class name
+                    label: className
                 })
             })
             .then(res => res.json())
@@ -162,28 +185,31 @@
                 if (data.error) {
                     showAlert(`Error: ${data.error}`, "danger");
                 } else {
-                    showAlert(`✅ Successfully saved as: ${data.filename}`, "success");
+                    showAlert(`✅ Saved: ${data.filename}`, "success");
                 }
             })
             .catch(err => {
-                showAlert(`⚠️ Save failed. ${err}`, "danger");
+                showAlert(`Failed. ${err}`, "danger");
             })
             .finally(() => {
                 saveButton.disabled = false;
             });
         }
 
-        // Helper function to show alerts
         function showAlert(message, type) {
             resultAlert.textContent = message;
-            // Reset all alert color classes and add the correct one
             resultAlert.className = `alert alert-${type} mt-3`;
             resultAlert.style.display = "block";
+            // Auto-hide alert after 3 seconds
+            setTimeout(() => { resultAlert.style.display = "none"; }, 4000);
         }
 
-        // Add click listener to the new save button
         saveButton.addEventListener("click", scanAndSave);
-    
+        searchButton.addEventListener("click", searchLocation);
+        locationInput.addEventListener("keypress", function(event) {
+            if (event.key === "Enter") searchButton.click();
+        });
+
     </script>
     <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_API_KEY }}&callback=initStreetView"></script>
 </body>

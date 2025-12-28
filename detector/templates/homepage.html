@@ -108,11 +108,8 @@
         /* --- END OF HERO --- */
 
 
-        /* --- DELETED .btn-orange-scanner --- */
-
-        /* --- ADDED YOUR NEW BUTTON-53 STYLES --- */
+        /* --- BUTTON-53 STYLES (Straight Version) --- */
         .button-53-wrapper {
-            /* This div centers the skewed button correctly */
             display: flex;
             justify-content: center;
         }
@@ -133,15 +130,12 @@
             text-decoration: none #000000 solid;
             text-decoration-thickness: auto;
             
-            /* MODIFIED: Don't use 100% width, let it fit its content */
-            /* width: 100%; */ 
-            /* max-width: 460px; */
-
             cursor: pointer;
-            transform: rotate(-2deg);
+            /* REMOVED TRANSFORM: rotate(-2deg); */
             user-select: none;
             -webkit-user-select: none;
             touch-action: manipulation;
+            border: 1px solid #000; /* Keep the border if desired */
         }
 
         .button-53:focus {

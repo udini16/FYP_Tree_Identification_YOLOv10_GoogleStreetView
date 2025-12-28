@@ -2,7 +2,7 @@ import pathlib
 
 # Define the path to your 'train' directory
 # pathlib.Path() automatically handles the / or \ slashes
-train_dir = pathlib.Path("datasets/trees/images/train")
+train_dir = pathlib.Path("dataset_detection/i/images/train")
 
 # This dictionary will hold your counts, e.g., {'Angsana': 150, 'RainTree': 120}
 class_counts = {}
