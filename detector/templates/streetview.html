@@ -26,14 +26,63 @@
         .hero-section {
             background-image: url('{% static 'images/background.jpg' %}');
             background-size: cover; background-position: center; position: relative; padding: 6rem 0; 
-            display: flex; align-items: center; min-height: 85vh; color: #ffffff; 
+            min-height: 90vh; color: #ffffff; 
         }
-        .hero-section::before { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.6); z-index: 1; }
+        .hero-section::before { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.7); z-index: 1; }
         .hero-section .container { position: relative; z-index: 2; }
         
-        /* --- MAP & CONTROLS --- */
-        #street-view { width: 100%; height: 75vh; border: 4px solid rgba(255, 255, 255, 0.2); border-radius: 0.5rem; position: relative; }
+        /* --- MAP WRAPPER (Left Side) --- */
+        .map-wrapper {
+            position: relative;
+            width: 100%;
+            height: 60vh; /* Fixed height to match result box */
+            border-radius: 0.5rem;
+            overflow: hidden;
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        #street-view { width: 100%; height: 100%; }
         
+        /* --- RESULT BOX (Right Side) --- */
+        /* Placeholder for when no scan has happened yet */
+        .result-placeholder {
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            border-radius: 0.5rem;
+            height: 60vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.6);
+            background: rgba(0, 0, 0, 0.2);
+            text-align: center;
+        }
+
+        /* The actual result card */
+        #result {
+            height: 100%; 
+            max-height: 60vh; 
+            overflow-y: auto; /* Scroll if list is long */
+        }
+        
+        /* HUD: The Target Box */
+        #target-overlay {
+            position: absolute; top: 50%; left: 50%; width: 300px; height: 300px;
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 10;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        /* HUD: Angle Indicator Text */
+        #angle-indicator {
+            position: absolute; top: -70px; width: 300px; left: 50%;
+            transform: translateX(-50%); text-align: center; color: white;
+            font-weight: bold; font-family: monospace; text-shadow: 1px 1px 2px black;
+            background-color: rgba(0,0,0,0.8); padding: 10px; border-radius: 4px;
+            font-size: 1rem; line-height: 1.4;
+        }
+
+        .status-good { color: #00ff00 !important; border-color: #00ff00 !important; }
+
         /* Floating Search */
         #floating-panel {
             background-color: #fff; padding: 10px; margin: 10px; border-radius: 4px;
@@ -44,11 +93,12 @@
         .button-53 {
             background-color: #3DD1E7; border: 0 solid #E5E7EB; color: #000000;
             display: flex; font-weight: 700; justify-content: center; padding: .75rem 1.65rem;
-            width: 100%; max-width: 300px; cursor: pointer; transform: rotate(-1deg); border: 1px solid #000;
+            width: 100%; max-width: 400px; cursor: pointer; border: 1px solid #000;
+            transition: all 0.2s;
         }
-        .button-53:hover:after { bottom: 2px; left: 2px; }
-        .button-53:after { content: ''; position: absolute; border: 1px solid #000000; bottom: 4px; left: 4px; width: calc(100% - 1px); height: calc(100% - 1px); }
-
+        .button-53:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+        .button-53:disabled { background-color: #ccc; cursor: not-allowed; transform: none; }
+        
         .table-responsive { background: white; border-radius: 0.5rem; padding: 20px; margin-top: 20px; box-shadow: 0 .125rem .25rem rgba(0,0,0,.075); }
     </style>
 </head>
@@ -72,22 +122,20 @@
 
     <header class="hero-section">
         <div class="container">
-            <div class="row gx-5 align-items-center">
-                
-                <div class="col-lg-5">
-                    <h1 class="display-4 fw-bold mb-3">Street View Tree Scanner</h1>
-                    <p class="lead mb-4">
-                        Search for a location, check the view, and let AI identify species and calculate height automatically.
+            
+            <div class="row justify-content-center mb-4">
+                <div class="col-lg-8 text-center">
+                    <h1 class="display-5 fw-bold mb-2">Street View Tree Scanner</h1>
+                    <p class="lead" style="font-size: 1.1rem; opacity: 0.9;">
+                        Navigate to a location, check your angle, and identify species instantly.
                     </p>
-                    
-                    <button id="scan-button" class="button-53 mb-4" onclick="captureView()">
-                        🌳 Scan Trees in View
-                    </button>
-                    
-                    <div id="location-alert" class="mt-3"></div>
                 </div>
+            </div>
+
+            <div class="row gx-4">
                 
-                <div class="col-lg-7">
+                <div class="col-lg-7 mb-4 mb-lg-0">
+                    
                     <div id="floating-panel">
                         <div class="input-group input-group-sm">
                             <input type="text" id="location-input" class="form-control" placeholder="Search location (e.g. Putrajaya)...">
@@ -95,34 +143,126 @@
                         </div>
                     </div>
 
-                    <div id="street-view"></div>
-                    
-                    <div id="result" class="mt-3 card card-body shadow-sm" style="display:none;"></div>
+                    <div class="map-wrapper mb-3">
+                        <div id="street-view"></div>
+                        <div id="target-overlay">
+                            <div id="angle-indicator">Initialize Map...</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-column align-items-center">
+                        <button id="scan-button" class="button-53" onclick="captureView()">
+                            📸 Scan Trees in View
+                        </button>
+                        <div id="location-alert" class="mt-2 w-100 text-center"></div>
+                    </div>
                 </div>
 
+                <div class="col-lg-5">
+                    
+                    <div id="result" class="card card-body shadow-sm" style="display:none;"></div>
+                    
+                    <div id="result-empty-state" class="result-placeholder">
+                        <div>
+                            <span style="font-size: 3rem;">📊</span><br>
+                            <h5 class="mt-3">Ready to Scan</h5>
+                            <p class="small">Position the camera and click scan.<br>Results will appear here.</p>
+                        </div>
+                    </div>
+
+                </div>
             </div>
         </div>
     </header>
 
     <section class="py-5">
         <div class="container">
+            
+            <div class="card border-0 shadow-sm mb-4" style="background: #f1f5f9;">
+                <div class="card-body">
+                    <h5 class="card-title fw-bold mb-3 text-secondary">🔍 Filter Database</h5>
+                    <form method="get" class="row g-3">
+                        
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-uppercase text-muted">Tree Species</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0">🌳</span>
+                                {{ my_filter.form.species }}
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold text-uppercase text-muted">Scan Method</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0">⚙️</span>
+                                {{ my_filter.form.method }}
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                             <label class="form-label small fw-bold text-uppercase text-muted">Coordinates</label>
+                             {{ my_filter.form.location }}
+                        </div>
+
+                        <div class="col-md-2 d-grid gap-2 d-md-flex align-items-end">
+                            <button type="submit" class="btn btn-primary w-100 fw-bold">Filter</button>
+                            <a href="{% url 'scanner' %}" class="btn btn-outline-secondary" title="Reset Filters">↻</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
             <div class="table-responsive">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h3 class="fw-bold mb-0">📊 Recent Scan Inventory</h3>
-                    <a href="{% url 'download_inventory_csv' %}" class="btn btn-success">📥 Download CSV</a>
+                    <a href="{% url 'download_inventory_csv' %}?{{ request.GET.urlencode }}" class="btn btn-success">📥 Download CSV</a>
                 </div>
+                
                 <table class="table table-hover align-middle">
                     <thead class="table-light">
                         <tr>
                             <th>Timestamp</th>
-                            <th>Latitude</th>
-                            <th>Longitude</th>
-                            <th>Total Trees</th>
-                            <th>Counts</th>
+                            <th>Species</th>
+                            <th>Dimensions</th>
+                            <th>Method</th>
+                            <th>Location</th>
                         </tr>
                     </thead>
                     <tbody id="inventory-table-body">
-                        <tr><td colspan="5" class="text-center text-muted py-3">Scan results will be logged here.</td></tr>
+                        
+                        {% for tree in trees %}
+                        <tr>
+                            <td>
+                                <span class="fw-bold">{{ tree.created_at|date:"H:i" }}</span><br>
+                                <small class="text-muted">{{ tree.created_at|date:"d/m/Y" }}</small>
+                            </td>
+                            <td>
+                                <span class="badge bg-primary">{{ tree.species }}</span>
+                                <br><small class="text-muted">{{ tree.confidence|floatformat:0 }}% Conf</small>
+                            </td>
+                            <td>
+                                <strong>H:</strong> {{ tree.est_height|floatformat:1 }}m<br>
+                                <strong>D:</strong> {{ tree.est_distance|floatformat:1 }}m
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary">{{ tree.method }}</span>
+                            </td>
+                            <td>
+                                <a href="https://www.google.com/maps/search/?api=1&query={{ tree.latitude }},{{ tree.longitude }}" 
+                                   target="_blank" 
+                                   class="text-decoration-none btn btn-sm btn-outline-primary">
+                                    📍 {{ tree.latitude|floatformat:5 }}, {{ tree.longitude|floatformat:5 }}
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                No trees found in database matching this filter. New scans will appear here.
+                            </td>
+                        </tr>
+                        {% endfor %}
+
                     </tbody>
                 </table>
             </div>
@@ -130,41 +270,98 @@
     </section>
 
     <footer class="text-center py-4 bg-white border-top">
-        <p class="mb-0 text-muted">&copy; 2025 Tree Scanner Project</p>
+        <p class="mb-0 text-muted">© 2025 Tree Scanner Project</p>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
+        // --- 1. STYLING HELPER FOR DJANGO FORMS ---
+        document.addEventListener("DOMContentLoaded", function() {
+            const speciesInput = document.getElementById('id_species'); 
+            const methodInput = document.getElementById('id_method');
+            const locationInput = document.getElementById('id_location');
+
+            if(speciesInput) {
+                speciesInput.classList.add('form-control', 'border-start-0');
+                speciesInput.placeholder = "e.g. Coconut";
+            }
+            if(methodInput) {
+                methodInput.classList.add('form-select', 'border-start-0');
+            }
+            if(locationInput) {
+                locationInput.classList.add('form-control');
+                locationInput.placeholder = "Lat, Long (Optional)";
+            }
+        });
+
+        // --- 2. EXISTING SCANNER LOGIC ---
         let panorama;
         let geocoder;
         
-        // UI Elements
+        const MAX_PITCH_UP = 30;   
+        const MAX_PITCH_DOWN = -30; 
+        
         const locationInput = document.getElementById("location-input");
         const searchButton = document.getElementById("search-btn");
         const floatingPanel = document.getElementById("floating-panel");
         const locationAlert = document.getElementById("location-alert");
+        const scanButton = document.getElementById("scan-button");
 
         function initStreetView() {
             geocoder = new google.maps.Geocoder();
-            const subangLocation = { lat: 3.081633, lng: 101.585749 };
+            const startLoc = { lat: 3.081633, lng: 101.585749 }; 
             
             panorama = new google.maps.StreetViewPanorama(
                 document.getElementById("street-view"), {
-                    position: subangLocation,
+                    position: startLoc,
                     pov: { heading: 165, pitch: 0 },
                     zoom: 1,
                     addressControl: true,
-                    fullscreenControl: true
+                    fullscreenControl: true,
+                    motionTracking: false,
+                    motionTrackingControl: false
                 }
             );
 
-            // Push Search Bar into Map
             panorama.controls[google.maps.ControlPosition.TOP_LEFT].push(floatingPanel);
             floatingPanel.style.display = "block";
+
+            panorama.addListener("pov_changed", () => {
+                updateAngleGuide();
+            });
+            
+            updateAngleGuide();
         }
 
-        // --- SEARCH LOGIC ---
+        function updateAngleGuide() {
+            const pov = panorama.getPov();
+            const pitch = pov.pitch;
+            const indicator = document.getElementById("angle-indicator");
+            const overlay = document.getElementById("target-overlay");
+
+            let cssClass = "status-good"; 
+            let borderColor = "#00ff00"; 
+
+            indicator.innerHTML = `
+                Pitch: ${pitch.toFixed(0)}°
+                <br>
+                <small style="font-weight:normal; opacity:0.9;">
+                    Make sure base and top of the tree are visible
+                </small>
+            `;
+            
+            indicator.className = ""; 
+            indicator.classList.add(cssClass);
+            
+            if (overlay) {
+                overlay.style.borderColor = borderColor;
+            }
+            
+            scanButton.disabled = false;
+            scanButton.innerText = "📸 Scan Trees in View";
+        }
+
         function searchLocation() {
             const address = locationInput.value;
             if (!address) return;
@@ -186,17 +383,26 @@
         searchButton.addEventListener("click", searchLocation);
         locationInput.addEventListener("keypress", (e) => { if (e.key === "Enter") searchButton.click(); });
 
-        // --- MAIN SCAN LOGIC ---
         async function captureView() {
-            const location = panorama.getPosition();
             const pov = panorama.getPov();
+            if (pov.pitch > MAX_PITCH_UP || pov.pitch < MAX_PITCH_DOWN) {
+                alert("Please adjust your view. The camera angle is too steep to see the tree base.");
+                return;
+            }
+
+            const location = panorama.getPosition();
             const resultDiv = document.getElementById("result");
-            
+            const emptyState = document.getElementById("result-empty-state");
+
+            // NEW: Toggle visibility
+            if(emptyState) emptyState.style.display = 'none';
             resultDiv.style.display = "block";
-            resultDiv.innerHTML = `<div class="d-flex align-items-center justify-content-center">
-                                     <div class="spinner-border text-success me-2" role="status"></div>
+            
+            resultDiv.innerHTML = `<div class="d-flex flex-column align-items-center justify-content-center h-100">
+                                     <div class="spinner-border text-success mb-2" role="status"></div>
                                      <strong>AI Processing...</strong>
                                    </div>`;
+            scanButton.disabled = true;
 
             fetch("{% url 'streetview_scan' %}", {
                 method: "POST",
@@ -208,25 +414,32 @@
             })
             .then(res => res.json())
             .then(data => {
+                scanButton.disabled = false;
                 if (data.error) {
                     resultDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
                 } else {
                     let html = '';
                     if (data.detections && data.detections.length > 0) {
                         html = `
-                            <div class="card shadow-sm">
+                            <div class="card shadow-sm border-0">
                                 <img src="${data.outputs[0]}?t=${Date.now()}" class="card-img-top">
                                 <div class="card-body">
-                                    <h5 class="card-title">✅ Found ${data.total_trees} trees.</h5>
+                                    <h5 class="card-title text-success">✅ Found ${data.total_trees} trees.</h5>
                                 </div>
                                 <ul class="list-group list-group-flush">
                         `;
-                        // LOOP THROUGH DETECTIONS
+                        
                         data.detections.forEach(det => {
+                            let warningHtml = "";
+                            if (det.box && det.box[2] > 0.95) { 
+                                warningHtml = `<br><span class="badge bg-warning text-dark">⚠️ Base Cut Off</span>`;
+                            }
+
                             html += `
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <div>
                                         <span class="fw-bold">${det.label}</span>
+                                        ${warningHtml}
                                         <div class="small text-muted">
                                             Dist: ${det.est_distance}m
                                         </div>
@@ -239,35 +452,101 @@
                         });
                         html += `</ul></div>`;
                     } else {
-                        html = `<div class="alert alert-info">✅ Scan complete! No trees detected.</div>`;
+                        html = `<div class="alert alert-info text-center mt-5">✅ Scan complete!<br>No trees detected in this view.</div>`;
                     }
                     resultDiv.innerHTML = html;
+                    
+                    // Add new results to the top of the table dynamically
                     if (data.recent_logs) updateInventoryTable(data.recent_logs);
                 }
             })
             .catch(err => {
+                scanButton.disabled = false;
                 resultDiv.innerHTML = `<div class="alert alert-danger">⚠️ Connection failed.</div>`;
+                console.error(err);
             });
         }
 
+        // --- 3. DYNAMIC TABLE UPDATE (FIXED) ---
         function updateInventoryTable(logs) {
             const tbody = document.getElementById("inventory-table-body");
-            tbody.innerHTML = ""; 
-            logs.forEach(row => {
-                const tr = document.createElement("tr");
-                
-                // Handle case where older CSV rows might not have 'Details'
-                const details = row.Details ? row.Details : row.Counts; 
+            
+            // Safety check
+            if (!logs || !Array.isArray(logs)) return;
 
-                tr.innerHTML = `
-                    <td>${row.Timestamp.split(' ')[1]}<br><small class="text-muted">${row.Timestamp.split(' ')[0]}</small></td>
-                    <td>${parseFloat(row.Latitude).toFixed(5)}</td>
-                    <td>${parseFloat(row.Longitude).toFixed(5)}</td>
-                    <td><span class="badge bg-secondary">${row.Total_Trees}</span></td>
-                    <td><small>${details}</small></td>
-                `;
-                tbody.appendChild(tr);
+            // 1. CLEAR existing rows so we don't stack duplicates. 
+            // Since the backend sends the full "Recent 20" list, we just rebuild the view.
+            tbody.innerHTML = "";
+
+            logs.forEach(row => {
+                try {
+                    // Safety check for required fields
+                    if (!row.created_at || !row.species) return;
+
+                    const tr = document.createElement("tr");
+                    
+                    // Highlight the very first row (the newest one) for visual feedback
+                    if (tbody.children.length === 0) {
+                        tr.style.backgroundColor = "#d1e7dd"; 
+                        tr.style.transition = "background-color 2s"; 
+                    } 
+
+                    // --- DATE PARSING ---
+                    const dateObj = new Date(row.created_at);
+                    const dateStr = dateObj.toLocaleDateString();
+                    const timeStr = dateObj.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+                    // --- NUMERIC SAFETY FIXES ---
+                    const confidence = parseFloat(row.confidence) || 0;
+                    const height = parseFloat(row.est_height) || 0;
+                    const distance = parseFloat(row.est_distance) || 0;
+                    const lat = parseFloat(row.latitude).toFixed(5);
+                    const lng = parseFloat(row.longitude).toFixed(5);
+                    
+                    // UPDATED: Create Google Maps Link for JS rows
+                    const mapsLink = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+                    const method = row.method ? row.method : 'StreetView';
+
+                    tr.innerHTML = `
+                        <td>
+                            <span class="fw-bold">${timeStr}</span><br>
+                            <small class="text-muted">${dateStr}</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-primary">${row.species}</span>
+                            <br><small class="text-muted">${(confidence * 100).toFixed(0)}% Conf</small>
+                        </td>
+                        <td>
+                            <strong>H:</strong> ${height.toFixed(1)}m<br>
+                            <strong>D:</strong> ${distance.toFixed(1)}m
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">${method}</span>
+                        </td>
+                        <td>
+                            <a href="${mapsLink}" target="_blank" class="text-decoration-none btn btn-sm btn-outline-primary">
+                                📍 ${lat}, ${lng}
+                            </a>
+                        </td>
+                    `;
+                    
+                    // Append the row to the table
+                    tbody.appendChild(tr);
+
+                } catch (e) {
+                    console.error("Error adding row to table:", e, row);
+                }
             });
+
+            // If the list is empty (shouldn't happen after a scan, but good practice)
+            if (logs.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            No trees found in database matching this filter.
+                        </td>
+                    </tr>`;
+            }
         }
     </script>
 

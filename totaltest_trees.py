@@ -2,7 +2,7 @@ import glob
 import os
 
 # 1. Define the path to your label files
-folder_path = "dataset_detection/labels/val"
+folder_path = "dataset_detection/labels/train"
 
 # 2. Define your class names based on ID
 class_names = {

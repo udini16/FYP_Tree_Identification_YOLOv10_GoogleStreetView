@@ -1,79 +1,106 @@
 import os
+import sys
+import io
+import re
 from ultralytics import YOLO
 
-# --- IMPORTANT ---
-# Specify the path to your training config file here
-CONFIG_FILE_PATH = "configs/your_config_file.yaml"
-# -----------------
+# ==============================================================================
+# 🛠️ CONFIGURATION
+# ==============================================================================
+TRAINED_MODEL_PATH = "runs/train_streetview/yolov10x_640_streetview_v3/weights/best.pt" 
+DATA_CONFIG = "dataset_detection/data.yaml"
 
+# Auto-detect save folder
+SAVE_DIR = os.path.dirname(os.path.dirname(TRAINED_MODEL_PATH))
+REPORT_FILENAME = "final_accuracy_result.txt"
+# ==============================================================================
 
-def save_accuracy_report(trainer):
-    """
-    Callback function to run validation and save the accuracy report
-    at the end of the training.
-    """
-    print("\nTraining complete. Running final validation and saving accuracy report...")
+def generate_failproof_report():
+    if not os.path.exists(TRAINED_MODEL_PATH):
+        print(f"❌ Error: Model not found at {TRAINED_MODEL_PATH}")
+        return
+
+    os.makedirs(SAVE_DIR, exist_ok=True)
+    print(f"🔄 Loading model: {TRAINED_MODEL_PATH}...")
+    model = YOLO(TRAINED_MODEL_PATH)
+
+    print("📊 Running validation (Capturing output)...")
+
+    # 1. Capture BOTH stdout and stderr (just in case)
+    captured_out = io.StringIO()
+    captured_err = io.StringIO()
+    
+    original_stdout = sys.stdout
+    original_stderr = sys.stderr
+    
+    sys.stdout = captured_out
+    sys.stderr = captured_err
 
     try:
-        # Get the directory where results were saved (e.g., 'runs/train/yolov10x_v3')
-        save_dir = trainer.save_dir
-        
-        # Get the path to the best model weights
-        best_model_path = trainer.best_model
-        
-        if not best_model_path or not os.path.exists(best_model_path):
-            print("Could not find 'best.pt' model. Skipping report generation.")
-            return
-
-        # Load the best model
-        model = YOLO(best_model_path)
-        
-        # Run validation on the 'val' split
-        # It uses the data and imgsz from the original training arguments
-        results = model.val(
-            data=trainer.args.data,
-            imgsz=trainer.args.imgsz,
-            split='val',
-            verbose=False  # We'll print the summary to the file, not the console
-        )
-        
-        # Define the path for the new report
-        report_path = os.path.join(save_dir, "final_accuracy_report.txt")
-        
-        # Get the full, formatted summary string (the exact table you want)
-        summary_string = results.box.summary_string
-        
-        # Write the report to the file
-        with open(report_path, 'w') as f:
-            f.write(f"Final Accuracy Report for Model: {best_model_path}\n")
-            f.write(f"Configuration File: {CONFIG_FILE_PATH}\n")
-            f.write("=" * 40 + "\n\n")
-            f.write(summary_string)
-            
-        print(f"✅ Successfully saved accuracy report to: {report_path}")
-
+        model.val(data=DATA_CONFIG, split='val', verbose=True)
     except Exception as e:
-        print(f"❌ Failed to generate accuracy report: {e}")
+        sys.stdout = original_stdout
+        sys.stderr = original_stderr
+        print(f"❌ Error during validation: {e}")
+        return
+    finally:
+        sys.stdout = original_stdout
+        sys.stderr = original_stderr
 
+    # 2. Combine output and remove color codes
+    full_output = captured_out.getvalue() + "\n" + captured_err.getvalue()
+    ansi_escape = re.compile(r'\x1b\[[0-9;]*m')
+    clean_text = ansi_escape.sub('', full_output)
+
+    # 3. Extract Rows using Pattern Matching (Regex)
+    final_rows = []
+    
+    # Define our manual header (since the real one often gets lost)
+    header = f"{'Class':>20} {'Images':>10} {'Instances':>10} {'Box(P':>10} {'R':>10} {'mAP50':>10} {'mAP50-95)':>10}"
+    final_rows.append(header)
+
+    lines = clean_text.splitlines()
+    for line in lines:
+        stripped = line.strip()
+        
+        # A valid data row typically looks like:
+        # "Name   100   200   0.95   0.84   0.90   0.65"
+        # Regex explanation:
+        #   \s+           -> space
+        #   [\d\.]+\s*$   -> ends with a number (like 0.574)
+        
+        # Check if line ends with a number and has at least 4 numbers in it
+        numbers = re.findall(r'[\d\.]+', stripped)
+        
+        # Valid rows usually have at least 6 numbers (Images, Inst, P, R, mAP, mAP95)
+        # And they shouldn't be "scanning" lines or "Speed" lines
+        if len(numbers) >= 6 and "Speed" not in stripped and "val:" not in stripped:
+            
+            # Additional check: Does it start with "all" or a class name?
+            # We filter out lines that contain "/" (like 1/22) which are progress bars
+            if "/" not in stripped:
+                final_rows.append(line)
+
+    # 4. Save to File
+    report_path = os.path.join(SAVE_DIR, REPORT_FILENAME)
+    
+    # If we only have the header, something went wrong, but we save what we have.
+    table_str = "\n".join(final_rows)
+
+    try:
+        with open(report_path, 'w', encoding='utf-8') as f:
+            f.write(f"Final Accuracy Report for: {TRAINED_MODEL_PATH}\n")
+            f.write("=" * 100 + "\n")
+            f.write(table_str)
+            f.write("\n" + "=" * 100 + "\n")
+        
+        print(f"\n✅ Success! Report saved to:\n   {report_path}")
+        print("\n--- PREVIEW ---")
+        print(table_str)
+        print("---------------")
+        
+    except Exception as e:
+        print(f"❌ Error saving file: {e}")
 
 if __name__ == "__main__":
-    if not os.path.exists(CONFIG_FILE_PATH):
-        print(f"Error: Config file not found at '{CONFIG_FILE_PATH}'")
-        print("Please update the CONFIG_FILE_PATH variable in run_training.py")
-    else:
-        # Load the base model from the config file (or you can hardcode 'yolov10x.pt')
-        # We'll assume the config file handles which model to use (like in your v2/v3 configs)
-        # If your config *doesn't* specify a model, use:
-        # model = YOLO('yolov10x.pt') 
-        
-        # For simplicity, we'll just train using the config file directly
-        # The 'model' key in your YAML (e.g., 'yolov10x.pt') will be used.
-        model = YOLO() # Create an empty model; 'train' will load the correct one from cfg
-        
-        # Add our custom callback
-        model.add_callback("on_train_end", save_accuracy_report)
-        
-        print(f"Starting training with config: {CONFIG_FILE_PATH}")
-        
-        # Start training
-        model.train(cfg=CONFIG_FILE_PATH)
+    generate_failproof_report()

@@ -7,7 +7,7 @@
 data: dataset_detection/data.yaml
 
 # Model
-model: yolov10m.pt         # Medium model: best balance between speed & accuracy
+model: yolov10b.pt         # Medium model: best balance between speed & accuracy
 imgsz: 640                 # Matches Google Street View limit
 batch: 8                   # Safe for 8GB VRAM
 epochs: 250
@@ -42,6 +42,6 @@ erasing: 0.3         # Moderate random erase for realism
 
 # Logging & Output
 project: runs/train_streetview
-name: yolov10m_640_balanced
+name: yolov10b_640__v1
 exist_ok: True
 plots: True
