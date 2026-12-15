@@ -1,6 +1,3 @@
-That's great\! A strong `README.md` is essential for any repository. It acts as the project's homepage, explaining what the project does, how to set it up, and how to use it.
-
-Here is a comprehensive structure and content for your **Tree Scanner Project** README, formatted using Markdown.
 
 ## 🌳 Tree Scanner: Malaysian Urban Canopy Analysis
 
